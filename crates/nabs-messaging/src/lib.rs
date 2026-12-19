@@ -22,7 +22,7 @@ pub use async_nats::{
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    #[error("invalid NABS subject")]
+    #[error("invalid message subject")]
     InvalidSubject,
     #[error("missing, ambiguous or inconsistent header: {0}")]
     InvalidHeader(&'static str),

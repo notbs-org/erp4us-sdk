@@ -1,4 +1,4 @@
-//! Opt-in bootstrap and lifecycle primitives for NABS Rust services.
+//! Opt-in bootstrap and lifecycle primitives for the Rust services of Not Another Business System.
 
 pub mod config;
 pub mod lifecycle;
