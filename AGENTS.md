@@ -1,10 +1,10 @@
-# Working in the NABS SDK
+# Working in the SDK of Not Another Business System
 
-Shared **technical** Rust libraries for the NABS services: identity (token verification),
+Shared **technical** Rust libraries for the system's services: identity (token verification),
 messaging, notifications, owner HTTP helpers, object storage, service runtime, exact values
 and letter layout.
 Business rules and business data models belong to the owning service in
-[NABS](https://github.com/notbs-org/core), not here. See the
+[Not Another Business System](https://github.com/notbs-org/core), not here. See the
 [project rules](https://github.com/notbs-org/core/blob/main/AGENTS.md).
 
 - Typed errors, no panics outside tests, no `unsafe`.

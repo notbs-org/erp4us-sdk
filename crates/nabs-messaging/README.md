@@ -1,6 +1,6 @@
 # nabs-messaging
 
-NATS client for NABS services: versioned subjects, the shared message envelope and thin
+NATS client for the services of Not Another Business System: versioned subjects, the shared message envelope and thin
 wrappers over Core NATS and JetStream. The envelope schema is
 `contracts/schemas/nats-envelope-v1.json`.
 

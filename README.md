@@ -1,6 +1,6 @@
-# NABS SDK
+# Not Another Business System SDK
 
-Shared Rust libraries for building and extending the [Not Another Business System (NABS)](https://github.com/notbs-org/core) services.
+Shared Rust libraries for building and extending the [Not Another Business System](https://github.com/notbs-org/core) services.
 
 The [crates](crates/) cover identity, messaging, notifications, HTTP, service startup,
 object storage, exact values and business letters. Service clients and business rules

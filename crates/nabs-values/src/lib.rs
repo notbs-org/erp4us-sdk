@@ -1,4 +1,4 @@
-//! Exact business values shared by all NABS services (ADR 0009).
+//! Exact business values shared by all services (ADR 0009).
 //!
 //! * [`Decimal`]: canonical signed base-10 text, at most 18 integer and 6 fractional digits.
 //! * [`Quantity`]: a decimal with an explicit [`UnitCode`].

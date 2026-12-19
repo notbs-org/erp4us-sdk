@@ -551,7 +551,7 @@ impl<'a> Document<'a> {
         let mut document_info = pdf.document_info(info);
         document_info
             .title(TextStr(&title))
-            .producer(TextStr("NABS"));
+            .producer(TextStr("Not Another Business System"));
         if let Some(letterhead) = self.letterhead {
             document_info.author(TextStr(&letterhead.legal_name));
         }

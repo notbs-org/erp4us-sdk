@@ -9,7 +9,7 @@ use crate::ValueError;
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct Currency([u8; 3]);
 
-/// Minor digits of the currencies NABS knows. Owners still choose which are enabled.
+/// Minor digits of the currencies the system knows. Owners still choose which are enabled.
 const MINOR_DIGITS: &[(&str, u8)] = &[
     ("CHF", 2),
     ("CNY", 2),
