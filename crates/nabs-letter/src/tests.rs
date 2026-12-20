@@ -48,6 +48,7 @@ fn letter() -> Letter {
                 "DE".into(),
             ],
         },
+        language: Language::English,
     }
 }
 
@@ -99,6 +100,25 @@ fn prints_the_letterhead_logo_and_footer_on_every_page() {
     assert!(pages >= 3, "footer on each page");
     assert_eq!(text.matches("Page ").count(), pages);
     assert!(text.contains("/Author (Beispiel Maschinenbau GmbH)"));
+}
+
+#[test]
+fn a_german_letter_prints_its_footer_in_german() {
+    let mut german = letter();
+    german.language = Language::German;
+    let head = letterhead();
+    let bytes = Document::new(german, Some(&head)).finish();
+    let text = String::from_utf8_lossy(&bytes);
+    assert!(text.contains("Seite 1 von 1)") && text.contains("(USt-IdNr. DE000000001)"));
+    assert!(!text.contains("Page ") && !text.contains("VAT ID"));
+    assert_eq!(Language::of("DE"), Language::German);
+    assert_eq!(Language::German.amount("1234.5"), "1.234,50");
+    assert_eq!(
+        Language::German.date("2027-01-13T23:00:00Z", true),
+        "13.01.2027 23:00 UTC"
+    );
+    assert_eq!(Language::German.date("soon", false), "soon");
+    assert_eq!(Language::English.date("2027-01-13", false), "2027-01-13");
 }
 
 #[test]

@@ -136,6 +136,72 @@ pub struct Recipient {
     pub lines: Vec<String>,
 }
 
+/// The language a letter is printed in: its own words (the footer's page numbers and
+/// labels), dates and amounts.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Language {
+    #[default]
+    English,
+    German,
+}
+
+impl Language {
+    /// German for `de`, English otherwise.
+    pub fn of(code: &str) -> Self {
+        if code.eq_ignore_ascii_case("de") {
+            Self::German
+        } else {
+            Self::English
+        }
+    }
+
+    /// The English or the German wording.
+    pub fn say<'t>(self, english: &'t str, german: &'t str) -> &'t str {
+        match self {
+            Self::English => english,
+            Self::German => german,
+        }
+    }
+
+    /// `1,234.50` in English, `1.234,50` in German.
+    pub fn amount(self, text: &str) -> String {
+        let printed = amount(text);
+        match self {
+            Self::English => printed,
+            Self::German => printed
+                .chars()
+                .map(|c| match c {
+                    ',' => '.',
+                    '.' => ',',
+                    other => other,
+                })
+                .collect(),
+        }
+    }
+
+    /// A timestamp or `YYYY-MM-DD` day: `2027-01-13` in English, `13.01.2027` in German, with
+    /// `time` followed by the UTC time.
+    pub fn date(self, timestamp: &str, time: bool) -> String {
+        let printed = date(timestamp, time);
+        let day = |text: &str| {
+            let bytes = text.as_bytes();
+            bytes.len() == 10
+                && bytes[4] == b'-'
+                && bytes[7] == b'-'
+                && bytes
+                    .iter()
+                    .enumerate()
+                    .all(|(index, b)| index == 4 || index == 7 || b.is_ascii_digit())
+        };
+        match (self, printed.get(..10), printed.get(10..)) {
+            (Self::German, Some(found), Some(rest)) if day(found) => {
+                format!("{}.{}.{}{rest}", &found[8..10], &found[5..7], &found[..4])
+            }
+            _ => printed,
+        }
+    }
+}
+
 /// What a document prints in its letter head.
 pub struct Letter {
     /// `Quotation`, `Purchase order`, ...; printed with the number as the title.
@@ -146,6 +212,8 @@ pub struct Letter {
     /// A bold line under the title, for example a cancellation.
     pub notice: Option<String>,
     pub recipient: Recipient,
+    /// The language of the letter's own words (page numbers, footer labels).
+    pub language: Language,
 }
 
 /// Helvetica and Helvetica-Bold advance widths (per 1000 em) for ASCII 32..=126.
@@ -446,7 +514,7 @@ impl<'a> Document<'a> {
     }
 
     /// The three footer columns: address and contact, legal details, bank.
-    fn footer_columns(letterhead: &Letterhead) -> [Vec<String>; 3] {
+    fn footer_columns(letterhead: &Letterhead, language: Language) -> [Vec<String>; 3] {
         let address = &letterhead.address;
         let mut sender = vec![
             letterhead.legal_name.clone(),
@@ -459,7 +527,7 @@ impl<'a> Document<'a> {
             legal.push(entry.clone());
         }
         if let Some(vat_id) = &letterhead.vat_id {
-            legal.push(format!("VAT ID {vat_id}"));
+            legal.push(format!("{} {vat_id}", language.say("VAT ID", "USt-IdNr.")));
         }
         let mut bank = Vec::new();
         if let Some(account) = &letterhead.bank {
@@ -475,7 +543,10 @@ impl<'a> Document<'a> {
     /// Writes the footer of one page: the footer text and page number above an accent rule,
     /// and the company details below it.
     fn footer(&mut self, number: usize, count: usize) {
-        let numbering = format!("{}   Page {number} of {count}", self.letter.number);
+        let numbering = match self.letter.language {
+            Language::English => format!("{}   Page {number} of {count}", self.letter.number),
+            Language::German => format!("{}   Seite {number} von {count}", self.letter.number),
+        };
         self.grey(true);
         self.right(REGULAR, 8.0, RIGHT, 104.0, &numbering);
         let Some(letterhead) = self.letterhead else {
@@ -492,7 +563,10 @@ impl<'a> Document<'a> {
         self.accent(false);
         self.grey(true);
         let column = (RIGHT - LEFT) / 3.0;
-        for (index, lines) in Self::footer_columns(letterhead).iter().enumerate() {
+        for (index, lines) in Self::footer_columns(letterhead, self.letter.language)
+            .iter()
+            .enumerate()
+        {
             let x = LEFT + column * index as f32;
             for (row, line) in lines.iter().take(7).enumerate() {
                 let font = if index == 0 && row == 0 {
