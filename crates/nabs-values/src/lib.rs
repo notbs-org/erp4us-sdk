@@ -2,6 +2,7 @@
 //!
 //! * [`Decimal`]: canonical signed base-10 text, at most 18 integer and 6 fractional digits.
 //! * [`Quantity`]: a decimal with an explicit [`UnitCode`].
+//! * [`STANDARD_UNITS`]: the fixed unit codes every service knows, named in German and English.
 //! * [`Money`]: an amount at exactly the currency's minor-unit scale.
 //! * [`UnitPrice`]: a price per positive [`Quantity`] basis.
 //! * [`line_net`]: `quantity × price / basis`, computed exactly and rounded once.
@@ -17,6 +18,7 @@ mod decimal;
 mod money;
 mod pricing;
 mod quantity;
+mod units;
 
 pub use context::ValueContext;
 pub use currency::Currency;
@@ -24,6 +26,7 @@ pub use decimal::Decimal;
 pub use money::Money;
 pub use pricing::{ExactRatio, Rounding, UnitPrice, line_net, line_ratio, percent_of};
 pub use quantity::{Quantity, UnitCode};
+pub use units::{STANDARD_UNITS, StandardUnit};
 
 /// Why a value was rejected.
 #[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]

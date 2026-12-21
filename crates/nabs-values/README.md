@@ -16,6 +16,8 @@ let net = line_net(&quantity, &price, Rounding::COMMERCIAL)?; // 0.01 EUR, round
 - `Decimal`: canonical text, at most 18 integer and 6 fractional digits; JSON numbers are rejected.
 - `Quantity { value, unit }`, `Money { amount, currency }` (exact minor digits, e.g. `1.00`),
   `UnitPrice { amount, currency, per }` with a positive basis.
+- `STANDARD_UNITS`: fixed unit codes (`EA` Stück/Piece, `CASE` Karton/Case, `KG`, `M2`, `H`, ...)
+  with German and English names; `StandardUnit::find(code)?.name("de")`. Owners may register more.
 - `ValueContext`: the units (with their maximum digits) and currencies a service accepts.
 - `line_net` multiplies exactly and rounds once per line; sum lines with `Money::sum`.
   `percent_of` takes a percentage of a posted amount (document discount, tax) and rounds once.
