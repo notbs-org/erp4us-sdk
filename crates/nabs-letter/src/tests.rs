@@ -132,3 +132,54 @@ fn formats_text_for_print() {
     let cut = fit(&"W".repeat(80), REGULAR, 9.0, 100.0);
     assert!(cut.ends_with(b"...") && width(&cut, REGULAR, 9.0) <= 100.0);
 }
+
+#[test]
+fn a_formatted_text_keeps_every_word_its_style_and_the_column() {
+    let text: FormattedText = "Lieferung und **Montage der Anlage, betriebsbereit**, mit \
+        *Einweisung*.\nZweite Zeile\n\n- Roboter mit Greifer und Podest für die Beladung\n- Regal\n\n\
+        9. Test\n10. Donaudampfschifffahrtsgesellschaftskapitänspatent"
+        .parse()
+        .unwrap();
+    let max = 110.0;
+    let lines = text_lines(&text, 9.0, max);
+    let mut printed = String::new();
+    for line in &lines {
+        assert!(line.indent * 9.0 + runs_width(&line.runs, 9.0) <= max);
+        for (_, bytes) in &line.runs {
+            printed.extend(bytes.iter().map(|&b| char::from(b)));
+        }
+        printed.push('|');
+    }
+    // Only spaces at the breaks and the marks are gone.
+    assert_eq!(
+        printed.replace(['|', ' '], ""),
+        text.plain().replace([' ', '\n'], "")
+    );
+    let markers: Vec<_> = lines
+        .iter()
+        .filter_map(|line| line.marker.clone())
+        .collect();
+    assert_eq!(
+        markers,
+        [
+            win_ansi("•"),
+            win_ansi("•"),
+            b"9.".to_vec(),
+            b"10.".to_vec()
+        ]
+    );
+    assert_eq!(lines.iter().filter(|line| line.starts_block).count(), 2);
+    let fonts: Vec<_> = lines
+        .iter()
+        .flat_map(|line| line.runs.iter().map(|run| run.0))
+        .collect();
+    assert!(fonts.contains(&BOLD) && fonts.contains(&ITALIC));
+
+    let mut document = Document::new(letter(), None);
+    for line in &lines {
+        document.text_line(9.0, LEFT, document.y, line);
+        document.y -= 11.0;
+    }
+    let pdf = document.finish();
+    assert!(String::from_utf8_lossy(&pdf).contains("/BaseFont /Helvetica-Oblique"));
+}

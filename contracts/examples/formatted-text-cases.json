@@ -1,0 +1,274 @@
+{
+  "valid": [
+    {
+      "input": "Aufbau und Verdrahtung",
+      "text": "Aufbau und Verdrahtung",
+      "blocks": [
+        {
+          "paragraph": [
+            [
+              {
+                "text": "Aufbau und Verdrahtung",
+                "bold": false,
+                "italic": false
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "input": "  Erste Zeile \r\nzweite Zeile\r\n\r\n\r\nNeuer Absatz\n",
+      "text": "Erste Zeile\nzweite Zeile\n\nNeuer Absatz",
+      "blocks": [
+        {
+          "paragraph": [
+            [
+              {
+                "text": "Erste Zeile",
+                "bold": false,
+                "italic": false
+              }
+            ],
+            [
+              {
+                "text": "zweite Zeile",
+                "bold": false,
+                "italic": false
+              }
+            ]
+          ]
+        },
+        {
+          "paragraph": [
+            [
+              {
+                "text": "Neuer Absatz",
+                "bold": false,
+                "italic": false
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "input": "**Enthält den Industrie-PC.** Schaltschrank *optional*, ***neu***",
+      "text": "**Enthält den Industrie-PC.** Schaltschrank *optional*, ***neu***",
+      "blocks": [
+        {
+          "paragraph": [
+            [
+              {
+                "text": "Enthält den Industrie-PC.",
+                "bold": true,
+                "italic": false
+              },
+              {
+                "text": " Schaltschrank ",
+                "bold": false,
+                "italic": false
+              },
+              {
+                "text": "optional",
+                "bold": false,
+                "italic": true
+              },
+              {
+                "text": ", ",
+                "bold": false,
+                "italic": false
+              },
+              {
+                "text": "neu",
+                "bold": true,
+                "italic": true
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "input": "**fett mit *kursiv* darin**",
+      "text": "**fett mit *kursiv* darin**",
+      "blocks": [
+        {
+          "paragraph": [
+            [
+              {
+                "text": "fett mit ",
+                "bold": true,
+                "italic": false
+              },
+              {
+                "text": "kursiv",
+                "bold": true,
+                "italic": true
+              },
+              {
+                "text": " darin",
+                "bold": true,
+                "italic": false
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "input": "Enthalten sind:\n- Roboter\n* **Greifer**\n\n- Podest",
+      "text": "Enthalten sind:\n- Roboter\n* **Greifer**\n\n- Podest",
+      "blocks": [
+        {
+          "paragraph": [
+            [
+              {
+                "text": "Enthalten sind:",
+                "bold": false,
+                "italic": false
+              }
+            ]
+          ]
+        },
+        {
+          "bullets": [
+            [
+              {
+                "text": "Roboter",
+                "bold": false,
+                "italic": false
+              }
+            ],
+            [
+              {
+                "text": "Greifer",
+                "bold": true,
+                "italic": false
+              }
+            ]
+          ]
+        },
+        {
+          "bullets": [
+            [
+              {
+                "text": "Podest",
+                "bold": false,
+                "italic": false
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "input": "2. Montage\n3. Abnahme",
+      "text": "2. Montage\n3. Abnahme",
+      "blocks": [
+        {
+          "numbers": {
+            "start": 2,
+            "items": [
+              [
+                {
+                  "text": "Montage",
+                  "bold": false,
+                  "italic": false
+                }
+              ],
+              [
+                {
+                  "text": "Abnahme",
+                  "bold": false,
+                  "italic": false
+                }
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "input": "2026. Jahr",
+      "text": "2026. Jahr",
+      "blocks": [
+        {
+          "paragraph": [
+            [
+              {
+                "text": "2026. Jahr",
+                "bold": false,
+                "italic": false
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "input": "Maß 100*200*300 mm, 3 * 4 * 5, **offen und 5 < 6 > 4",
+      "text": "Maß 100*200*300 mm, 3 * 4 * 5, **offen und 5 < 6 > 4",
+      "blocks": [
+        {
+          "paragraph": [
+            [
+              {
+                "text": "Maß 100*200*300 mm, 3 * 4 * 5, **offen und 5 < 6 > 4",
+                "bold": false,
+                "italic": false
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "input": "\\*kein Kursiv\\* und LE_S_006",
+      "text": "\\*kein Kursiv\\* und LE_S_006",
+      "blocks": [
+        {
+          "paragraph": [
+            [
+              {
+                "text": "*kein Kursiv* und LE_S_006",
+                "bold": false,
+                "italic": false
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "input": "# Kein Titel [offen]",
+      "text": "# Kein Titel [offen]",
+      "blocks": [
+        {
+          "paragraph": [
+            [
+              {
+                "text": "# Kein Titel [offen]",
+                "bold": false,
+                "italic": false
+              }
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "invalid": [
+    "",
+    " \n \n",
+    "<b>fett</b>",
+    "<br>",
+    "Text </p>",
+    "<!-- x -->",
+    "<script src='x'>",
+    "[Seite](https://example.org)",
+    "![Bild](x.png)",
+    "Tab\tin der Zeile",
+    "Null\u0000"
+  ]
+}

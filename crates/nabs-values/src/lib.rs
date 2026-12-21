@@ -7,6 +7,7 @@
 //! * [`UnitPrice`]: a price per positive [`Quantity`] basis.
 //! * [`line_net`]: `quantity × price / basis`, computed exactly and rounded once.
 //! * [`percent_of`]: `amount × percent / 100` (discounts, tax), exact and rounded once.
+//! * [`FormattedText`]: a short text in a small Markdown subset, for document lines.
 //! * [`Rounding::COMMERCIAL`]: the one rule for new amounts, half-up (ties away from zero).
 //!
 //! All values travel as JSON strings, never as JSON numbers. What a unit means and how many
@@ -18,6 +19,7 @@ mod decimal;
 mod money;
 mod pricing;
 mod quantity;
+mod text;
 mod units;
 
 pub use context::ValueContext;
@@ -26,6 +28,7 @@ pub use decimal::Decimal;
 pub use money::Money;
 pub use pricing::{ExactRatio, Rounding, UnitPrice, line_net, line_ratio, percent_of};
 pub use quantity::{Quantity, UnitCode};
+pub use text::{Block, FormattedText, Span, TextError};
 pub use units::{STANDARD_UNITS, StandardUnit};
 
 /// Why a value was rejected.

@@ -7,6 +7,7 @@
 //!
 //! A service describes its document as a [`Letter`], writes its own table and terms into the
 //! [`Document`] below the header, and calls [`Document::finish`].
+use nabs_values::{Block, FormattedText, Span};
 use pdf_writer::{Content, Filter, Finish, Name, Pdf, Rect, Ref, Str, TextStr};
 use serde::{Deserialize, Serialize};
 
@@ -21,6 +22,8 @@ pub const RIGHT: f32 = 538.0;
 pub const BOTTOM: f32 = 122.0;
 pub const REGULAR: Name<'static> = Name(b"F1");
 pub const BOLD: Name<'static> = Name(b"F2");
+pub const ITALIC: Name<'static> = Name(b"F3");
+pub const BOLD_ITALIC: Name<'static> = Name(b"F4");
 const LOGO: Name<'static> = Name(b"Logo");
 const GREY: f32 = 0.45;
 /// The information block (number, date, ...) right of the address window.
@@ -255,7 +258,8 @@ pub fn win_ansi(text: &str) -> Vec<u8> {
 
 /// The printed width of WinAnsi bytes in points.
 pub fn width(bytes: &[u8], font: Name, size: f32) -> f32 {
-    let table = if font == BOLD {
+    // The oblique fonts are as wide as the upright ones.
+    let table = if font == BOLD || font == BOLD_ITALIC {
         &HELVETICA_BOLD
     } else {
         &HELVETICA
@@ -282,6 +286,121 @@ pub fn fit(text: &str, font: Name, size: f32, max: f32) -> Vec<u8> {
     }
     bytes.extend_from_slice(b"...");
     bytes
+}
+
+/// One printed line of a [`FormattedText`]: words in their styles, broken to a width.
+pub struct TextLine {
+    /// The bullet or number of a list item, on its first line.
+    marker: Option<Vec<u8>>,
+    /// How far the words are set in from the left edge of the text, in ems.
+    indent: f32,
+    runs: Vec<(Name<'static>, Vec<u8>)>,
+    /// Starts a paragraph or list below another one.
+    pub starts_block: bool,
+}
+
+/// The indentation of list items, in ems of the font size.
+const LIST_INDENT: f32 = 1.4;
+const NUMBER_INDENT: f32 = 2.2;
+
+fn style(span: &Span) -> Name<'static> {
+    match (span.bold, span.italic) {
+        (false, false) => REGULAR,
+        (true, false) => BOLD,
+        (false, true) => ITALIC,
+        (true, true) => BOLD_ITALIC,
+    }
+}
+
+fn append(runs: &mut Vec<(Name<'static>, Vec<u8>)>, font: Name<'static>, bytes: &[u8]) {
+    match runs.last_mut() {
+        Some((last, text)) if *last == font => text.extend_from_slice(bytes),
+        _ => runs.push((font, bytes.to_vec())),
+    }
+}
+
+fn runs_width(runs: &[(Name, Vec<u8>)], size: f32) -> f32 {
+    runs.iter()
+        .map(|(font, bytes)| width(bytes, *font, size))
+        .sum()
+}
+
+/// Breaks one line of styled text at spaces into lines no wider than `max` points; a word wider
+/// than a whole line is broken where it reaches the edge, so nothing is cut.
+fn broken(spans: &[Span], size: f32, max: f32) -> Vec<Vec<(Name<'static>, Vec<u8>)>> {
+    // A word may change its style in the middle: `**Enthält**,`.
+    let mut words: Vec<Vec<(Name<'static>, Vec<u8>)>> = vec![Vec::new()];
+    for span in spans {
+        for (index, part) in win_ansi(&span.text).split(|&b| b == b' ').enumerate() {
+            if index > 0 {
+                words.push(Vec::new());
+            }
+            if let Some(word) = words.last_mut().filter(|_| !part.is_empty()) {
+                append(word, style(span), part);
+            }
+        }
+    }
+    let mut lines = Vec::new();
+    let mut line: Vec<(Name<'static>, Vec<u8>)> = Vec::new();
+    let space = width(b" ", REGULAR, size);
+    for word in words.into_iter().filter(|word| !word.is_empty()) {
+        let needed = runs_width(&word, size);
+        if !line.is_empty() {
+            if runs_width(&line, size) + space + needed <= max {
+                if let Some((_, text)) = line.last_mut() {
+                    text.push(b' ');
+                }
+            } else {
+                lines.push(std::mem::take(&mut line));
+            }
+        }
+        for (font, bytes) in word {
+            if needed <= max {
+                append(&mut line, font, &bytes);
+                continue;
+            }
+            for byte in bytes {
+                if !line.is_empty() && runs_width(&line, size) + width(&[byte], font, size) > max {
+                    lines.push(std::mem::take(&mut line));
+                }
+                append(&mut line, font, &[byte]);
+            }
+        }
+    }
+    if !line.is_empty() || lines.is_empty() {
+        lines.push(line);
+    }
+    lines
+}
+
+/// The printed lines of `text` at `size` points in a column of `max` points. The caller prints
+/// each with [`Document::text_line`] and breaks pages between them.
+pub fn text_lines(text: &FormattedText, size: f32, max: f32) -> Vec<TextLine> {
+    let mut printed: Vec<TextLine> = Vec::new();
+    for block in text.blocks() {
+        let (indent, start, lines) = match block {
+            Block::Paragraph(lines) => (0.0, None, lines),
+            Block::Bullets(items) => (LIST_INDENT, None, items),
+            Block::Numbers { start, items } => (NUMBER_INDENT, Some(usize::from(start)), items),
+        };
+        for (row, spans) in lines.iter().enumerate() {
+            for (part, runs) in broken(spans, size, max - indent * size)
+                .into_iter()
+                .enumerate()
+            {
+                printed.push(TextLine {
+                    marker: (indent > 0.0 && part == 0).then(|| match start {
+                        Some(start) => format!("{}.", start + row).into_bytes(),
+                        None => win_ansi("•"),
+                    }),
+                    indent,
+                    runs,
+                    starts_block: row == 0 && part == 0 && !printed.is_empty(),
+                });
+            }
+        }
+    }
+    printed
 }
 
 /// `1234567.5` → `1,234,567.50`: thousands separators and at least two fractional digits.
@@ -372,6 +491,18 @@ impl<'a> Document<'a> {
 
     pub fn left(&mut self, font: Name, size: f32, x: f32, y: f32, text: &str) {
         self.text(font, size, x, y, &win_ansi(text));
+    }
+
+    /// Prints one line of a formatted text with its left edge at `x`.
+    pub fn text_line(&mut self, size: f32, x: f32, y: f32, line: &TextLine) {
+        if let Some(marker) = &line.marker {
+            self.text(REGULAR, size, x, y, marker);
+        }
+        let mut at = x + line.indent * size;
+        for (font, bytes) in &line.runs {
+            self.text(*font, size, at, y, bytes);
+            at += width(bytes, *font, size);
+        }
     }
 
     /// Prints text with its right edge at `x`.
@@ -601,7 +732,9 @@ impl<'a> Document<'a> {
         let info = Ref::new(5);
         let logo = Ref::new(6);
         let mask = Ref::new(7);
-        let first = 8;
+        let italic = Ref::new(8);
+        let bold_italic = Ref::new(9);
+        let first = 10;
         let count = i32::try_from(contents.len()).unwrap_or(i32::MAX);
         let ids: Vec<(Ref, Ref)> = (0..count)
             .map(|index| {
@@ -616,7 +749,12 @@ impl<'a> Document<'a> {
         pdf.pages(tree)
             .kids(ids.iter().map(|(page, _)| *page))
             .count(count);
-        for (id, font) in [(regular, "Helvetica"), (bold, "Helvetica-Bold")] {
+        for (id, font) in [
+            (regular, "Helvetica"),
+            (bold, "Helvetica-Bold"),
+            (italic, "Helvetica-Oblique"),
+            (bold_italic, "Helvetica-BoldOblique"),
+        ] {
             pdf.type1_font(id)
                 .base_font(Name(font.as_bytes()))
                 .encoding_predefined(Name(b"WinAnsiEncoding"));
@@ -658,7 +796,12 @@ impl<'a> Document<'a> {
                 .parent(tree)
                 .contents(*content_id);
             let mut resources = page.resources();
-            resources.fonts().pair(REGULAR, regular).pair(BOLD, bold);
+            resources
+                .fonts()
+                .pair(REGULAR, regular)
+                .pair(BOLD, bold)
+                .pair(ITALIC, italic)
+                .pair(BOLD_ITALIC, bold_italic);
             if self.picture.is_some() {
                 resources.x_objects().pair(LOGO, logo);
             }
