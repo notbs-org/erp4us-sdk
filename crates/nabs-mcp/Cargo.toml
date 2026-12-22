@@ -1,0 +1,20 @@
+[package]
+name = "nabs-mcp"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+http = "=1.5.0"
+rmcp = { version = "=3.16.0", default-features = false, features = ["server", "transport-streamable-http-server"] }
+serde_json.workspace = true
+
+[dev-dependencies]
+axum = "=0.8.9"
+rmcp = { version = "=3.16.0", default-features = false, features = ["client", "transport-streamable-http-client-reqwest"] }
+tokio = { version = "=1.54.1", features = ["macros", "net", "rt-multi-thread"] }
+
+[lints]
+workspace = true

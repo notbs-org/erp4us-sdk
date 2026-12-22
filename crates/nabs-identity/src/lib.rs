@@ -35,8 +35,11 @@ struct Policy {
     keys: RwLock<HashMap<String, DecodingKey>>,
     last_refresh: Mutex<Instant>,
     refresh_interval: Duration,
+    audience: String,
+    /// The audience a token must not also carry, set by [`Auth::for_audience`].
+    foreign_audience: Option<String>,
     validation: Validation,
-    principals: Principals,
+    principals: Arc<Principals>,
 }
 
 type PrincipalMap = HashMap<String, Arc<Principal>>;
@@ -271,8 +274,28 @@ pub struct Scope {
 pub const MAX_ACTOR_NAME_CHARS: usize = 120;
 
 #[derive(Deserialize)]
+#[serde(untagged)]
+enum Audience {
+    One(String),
+    Many(Vec<String>),
+}
+
+impl Audience {
+    fn contains(&self, audience: &str) -> bool {
+        match self {
+            Self::One(one) => one == audience,
+            Self::Many(many) => many.iter().any(|one| one == audience),
+        }
+    }
+}
+
+#[derive(Deserialize)]
 struct Claims {
     sub: String,
+    #[serde(default)]
+    aud: Option<Audience>,
+    #[serde(default)]
+    azp: Option<String>,
     #[serde(rename = "typ")]
     kind: Option<String>,
     #[serde(default)]
@@ -321,6 +344,16 @@ pub struct NamedScope {
     pub scope: Scope,
     /// `name`, else `preferred_username`, else `email`; `None` when the token has none.
     pub actor_name: Option<String>,
+}
+
+/// The verified token of a request: its principal, subject and the client it was issued to.
+#[derive(Clone)]
+pub struct Session {
+    pub principal: Arc<Principal>,
+    /// The issuer's ID of the account (`sub`).
+    pub subject: String,
+    /// The OAuth client the token was issued to (`azp`), if the token names one.
+    pub client: Option<String>,
 }
 
 /// Why a request was not authorized.
@@ -418,7 +451,7 @@ impl Auth {
         let keys = read_keys(&jwks_path)?;
         let mut validation = Validation::new(Algorithm::RS256);
         validation.set_issuer(&[config.issuer]);
-        validation.set_audience(&[config.audience]);
+        validation.set_audience(&[&config.audience]);
         validation.set_required_spec_claims(&["exp", "iss", "aud", "sub"]);
         validation.validate_nbf = true;
         validation.leeway = leeway;
@@ -427,8 +460,10 @@ impl Auth {
             keys: RwLock::new(keys),
             last_refresh: Mutex::new(Instant::now()),
             refresh_interval,
+            audience: config.audience,
+            foreign_audience: None,
             validation,
-            principals: Principals {
+            principals: Arc::new(Principals {
                 fixed: Arc::new(
                     config
                         .principals
@@ -439,8 +474,34 @@ impl Auth {
                 managed: config
                     .principals_file
                     .map(|path| Managed::new(PathBuf::from(path), principals_interval)),
-            },
+            }),
         })))
+    }
+
+    /// The same issuer, keys and principals for another protected resource: only tokens issued
+    /// for `audience` are accepted, and none that also carry this verifier's own audience. A
+    /// token for one resource is therefore never valid at the other.
+    #[must_use]
+    pub fn for_audience(&self, audience: &str) -> Self {
+        let policy = &self.0;
+        let mut validation = policy.validation.clone();
+        validation.set_audience(&[audience]);
+        Self(Arc::new(Policy {
+            jwks_path: policy.jwks_path.clone(),
+            keys: RwLock::new(
+                policy
+                    .keys
+                    .read()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .clone(),
+            ),
+            last_refresh: Mutex::new(Instant::now()),
+            refresh_interval: policy.refresh_interval,
+            audience: audience.to_owned(),
+            foreign_audience: Some(policy.audience.clone()),
+            validation,
+            principals: Arc::clone(&policy.principals),
+        }))
     }
 
     /// Re-read the JWKS file if the last attempt is older than the refresh interval.
@@ -465,6 +526,16 @@ impl Auth {
         self.authenticated(headers).map(|(principal, _)| principal)
     }
 
+    /// Verify the bearer token and also return whose it is and which client it was issued to.
+    pub fn session(&self, headers: &HeaderMap) -> Result<Session, Denial> {
+        self.authenticated(headers)
+            .map(|(principal, claims)| Session {
+                principal,
+                subject: claims.sub,
+                client: claims.azp,
+            })
+    }
+
     fn authenticated(&self, headers: &HeaderMap) -> Result<(Arc<Principal>, Claims), Denial> {
         let (scheme, token) = one_header(headers, header::AUTHORIZATION.as_str())
             .and_then(|value| value.split_once(' '))
@@ -473,6 +544,14 @@ impl Auth {
             return Err(Denial::Unauthenticated);
         }
         let (header, claims) = self.verified_claims::<Claims>(token)?;
+        if self.0.foreign_audience.as_deref().is_some_and(|foreign| {
+            claims
+                .aud
+                .as_ref()
+                .is_none_or(|audience| audience.contains(foreign))
+        }) {
+            return Err(Denial::Unauthenticated);
+        }
         let subject = claims.access_subject(&header)?;
         let principal = self.0.principals.get(subject).ok_or(Denial::Forbidden)?;
         Ok((principal, claims))

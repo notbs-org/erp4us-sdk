@@ -2,6 +2,7 @@
 members = [
     "crates/nabs-identity",
     "crates/nabs-letter",
+    "crates/nabs-mcp",
     "crates/nabs-messaging",
     "crates/nabs-notifications",
     "crates/nabs-owner-http",
