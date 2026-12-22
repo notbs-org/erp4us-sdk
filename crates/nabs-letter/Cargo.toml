@@ -8,6 +8,7 @@ publish = false
 description = "The A4 business letter layout of printed documents: letterhead, address window, information block, fold marks and footer"
 
 [dependencies]
+nabs-values = { path = "../nabs-values" }
 miniz_oxide = "=0.8.9"
 pdf-writer = "=0.16.0"
 png = "=0.18.1"

@@ -18,6 +18,10 @@ let net = line_net(&quantity, &price, Rounding::COMMERCIAL)?; // 0.01 EUR, round
   `UnitPrice { amount, currency, per }` with a positive basis.
 - `STANDARD_UNITS`: fixed unit codes (`EA` Stück/Piece, `CASE` Karton/Case, `KG`, `M2`, `H`, ...)
   with German and English names; `StandardUnit::find(code)?.name("de")`. Owners may register more.
+- `FormattedText`: up to 2000 characters of a small Markdown subset (paragraphs, line breaks, bold,
+  italic, bullet and numbered lists); HTML, links and images are rejected. `blocks()` returns the
+  parsed text for printing. Clients that show it themselves run
+  `contracts/examples/formatted-text-cases.json`.
 - `ValueContext`: the units (with their maximum digits) and currencies a service accepts.
 - `line_net` multiplies exactly and rounds once per line; sum lines with `Money::sum`.
   `percent_of` takes a percentage of a posted amount (document discount, tax) and rounds once.
