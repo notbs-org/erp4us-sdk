@@ -60,6 +60,10 @@ pub struct Output {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refusal {
     InvalidArguments,
+    /// No record has the named number, code or ID in the caller's scope.
+    NotFound,
+    /// The records give no single answer, for example because several revisions apply.
+    Ambiguous,
     Forbidden,
     Unavailable,
 }
@@ -67,7 +71,15 @@ pub enum Refusal {
 impl Refusal {
     const fn message(self) -> &'static str {
         match self {
-            Self::InvalidArguments => "The arguments do not fit this tool's input schema.",
+            Self::InvalidArguments => {
+                "The arguments are not valid for this tool. Check its input schema; it may need \
+                 one of the optional ones."
+            }
+            Self::NotFound => "There is no such record.",
+            Self::Ambiguous => {
+                "The records give no single answer, for example because several revisions apply. \
+                 Name one or ask about something narrower."
+            }
             Self::Forbidden => "The person may not read this.",
             Self::Unavailable => "This is not available right now. Try again later.",
         }
@@ -189,6 +201,8 @@ impl<T: Tools> Handler<T> {
             .map_err(|refusal| {
                 let outcome = match refusal {
                     Refusal::InvalidArguments => "invalid_arguments",
+                    Refusal::NotFound => "not_found",
+                    Refusal::Ambiguous => "ambiguous",
                     Refusal::Forbidden => "forbidden",
                     Refusal::Unavailable => "unavailable",
                 };
