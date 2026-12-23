@@ -35,7 +35,7 @@ impl Tools for Shop {
     type Entry = String;
 
     fn may(&self, caller: &Person, permission: &str) -> bool {
-        permission != "shop.prices" || caller.0 == "alice"
+        permission == "shop.read" || permission == "shop.stock" || caller.0 == "alice"
     }
 
     async fn list(&self, _caller: &Person) -> Result<Vec<(Tool, String)>, Refusal> {
@@ -49,10 +49,9 @@ impl Tools for Shop {
     async fn call(
         &self,
         caller: &Person,
-        entry: String,
+        _entry: String,
         arguments: Map<String, Value>,
     ) -> Result<Output, Refusal> {
-        assert_ne!(entry, "order_draft", "a proposal must never run");
         let size = match arguments.get("size") {
             Some(size) => size.as_u64().ok_or(Refusal::InvalidArguments)?,
             None => 1,
@@ -95,7 +94,7 @@ fn call(name: &'static str, arguments: Value) -> CallToolRequestParams {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_client_sees_and_runs_only_the_callers_reads() {
+async fn a_client_sees_and_runs_the_callers_tools() {
     let shop = Shop::default();
     let url = serve(shop.clone(), "alice", &["127.0.0.1"]).await;
     let client = ()
@@ -106,25 +105,26 @@ async fn a_client_sees_and_runs_only_the_callers_reads() {
         .unwrap();
     let tools = client.list_all_tools().await.unwrap();
     let names: Vec<&str> = tools.iter().map(|tool| tool.name.as_ref()).collect();
-    assert_eq!(names, ["prices", "stock"]);
-    assert!(
-        tools
-            .iter()
-            .all(|tool| { tool.annotations.as_ref().and_then(|a| a.read_only_hint) == Some(true) })
-    );
+    assert_eq!(names, ["order_draft", "prices", "stock"]);
+    // A program can ask before it prepares something and just read otherwise.
+    let hints: Vec<_> = tools
+        .iter()
+        .map(|tool| {
+            let hints = tool.annotations.as_ref().unwrap();
+            (hints.read_only_hint, hints.destructive_hint)
+        })
+        .collect();
+    let (proposal, read) = ((Some(false), Some(false)), (Some(true), None));
+    assert_eq!(hints, [proposal, read, read]);
 
     let result = client.call_tool(call("stock", json!({}))).await.unwrap();
     let data = result.structured_content.unwrap();
     assert_eq!(data["notice"], NOTICE);
     assert_eq!(data["data"], json!({"for": "alice", "text": "x"}));
 
-    // A proposal is not offered, so it cannot be called by name either.
-    assert!(
-        client
-            .call_tool(call("order_draft", json!({})))
-            .await
-            .is_err()
-    );
+    let prepared = client.call_tool(call("order_draft", json!({}))).await;
+    assert_ne!(prepared.unwrap().is_error, Some(true));
+    assert!(client.call_tool(call("order", json!({}))).await.is_err());
     for (arguments, words) in [
         (json!({"size": "big"}), "input schema"),
         (json!({"size": 5000}), "too large"),
@@ -137,6 +137,7 @@ async fn a_client_sees_and_runs_only_the_callers_reads() {
         *shop.0.lock().unwrap(),
         [
             "alice stock ok",
+            "alice order_draft ok",
             "alice - unknown_tool",
             "alice stock invalid_arguments",
             "alice stock too_large"

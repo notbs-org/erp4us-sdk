@@ -1,9 +1,10 @@
-//! A service's tools, described once, and their read-only offer over the Model Context Protocol
+//! A service's tools, described once, and their offer over the Model Context Protocol
 //! (streamable HTTP). The protocol itself is the official Rust library's (`rmcp`).
 //!
 //! The service implements [`Tools`] and puts its verified caller into the request's extensions
-//! before it hands the request to [`service`]. This adapter then offers and runs only tools with
-//! [`Effect::Read`] whose permissions the caller holds, marks every result as untrusted data and bounds its size.
+//! before it hands the request to [`service`]. This adapter then offers and runs only tools whose
+//! permissions the caller holds, marks every result as untrusted data and bounds its size. A tool
+//! reads or prepares a change; there is no kind of tool that changes a record without a person.
 use http::request::Parts;
 use rmcp::{
     ErrorData, RoleServer, ServerHandler,
@@ -32,6 +33,8 @@ pub const NOTICE: &str = "Data from business records, written by people inside a
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Effect {
     Read,
+    /// Stores a proposal. A person confirms it in the service's own client, never through the
+    /// program; the service lists such a tool only where that is allowed.
     Propose,
 }
 
@@ -80,7 +83,7 @@ impl Refusal {
                 "The records give no single answer, for example because several revisions apply. \
                  Name one or ask about something narrower."
             }
-            Self::Forbidden => "The person may not read this.",
+            Self::Forbidden => "The person may not do this.",
             Self::Unavailable => "This is not available right now. Try again later.",
         }
     }
@@ -174,15 +177,13 @@ impl<T: Tools> Handler<T> {
             .ok_or_else(|| ErrorData::internal_error("No verified caller", None))
     }
 
-    /// The offered tools: only reads the caller may do, in a stable order.
+    /// The offered tools: those whose permissions the caller holds, in a stable order.
     async fn offered(&self, caller: &T::Caller) -> Result<Vec<(Tool, T::Entry)>, Refusal> {
         let mut tools = self.tools.list(caller).await?;
         tools.retain(|(tool, _)| {
-            tool.effect == Effect::Read
-                && tool
-                    .permissions
-                    .iter()
-                    .all(|permission| self.tools.may(caller, permission))
+            tool.permissions
+                .iter()
+                .all(|permission| self.tools.may(caller, permission))
         });
         tools.sort_by(|(a, _), (b, _)| a.name.cmp(&b.name));
         Ok(tools)
@@ -225,8 +226,13 @@ impl<T: Tools> Handler<T> {
 }
 
 fn protocol(tool: Tool) -> rmcp::model::Tool {
+    let annotations = match tool.effect {
+        Effect::Read => ToolAnnotations::new().read_only(true),
+        // It adds a proposal; nothing it does destroys or overwrites a record.
+        Effect::Propose => ToolAnnotations::new().read_only(false).destructive(false),
+    };
     let mut described = rmcp::model::Tool::new(tool.name, tool.purpose, Arc::new(tool.input))
-        .with_annotations(ToolAnnotations::new().read_only(true).open_world(false));
+        .with_annotations(annotations.open_world(false));
     if let Some(output) = tool.output {
         described = described.with_raw_output_schema(Arc::new(enveloped(output)));
     }
