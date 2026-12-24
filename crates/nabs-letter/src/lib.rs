@@ -3,13 +3,14 @@
 //! bytes. The layout follows DIN 5008 form B: the sender line above the address window, the
 //! information block to its right, the logo top right, fold marks on the left edge and the
 //! company details in a three-column footer. Text uses the standard Helvetica fonts in WinAnsi
-//! encoding; characters outside it print as `?`.
+//! encoding; other Latin letters print without their accent and all other characters as `?`.
 //!
 //! A service describes its document as a [`Letter`], writes its own table and terms into the
 //! [`Document`] below the header, and calls [`Document::finish`].
 use nabs_values::{Block, FormattedText, Span};
 use pdf_writer::{Content, Filter, Finish, Name, Pdf, Rect, Ref, Str, TextStr};
 use serde::{Deserialize, Serialize};
+use unicode_normalization::{UnicodeNormalization, char::decompose_canonical};
 
 /// Points per millimetre.
 pub const MM: f32 = 72.0 / 25.4;
@@ -235,14 +236,26 @@ const HELVETICA_BOLD: [u16; 95] = [
     278, 889, 611, 611, 611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584,
 ];
 
-/// Maps text to WinAnsi bytes.
+/// Maps text to WinAnsi bytes. A letter the encoding lacks prints as its base letter, so that a
+/// name such as "Łódź" stays readable.
 pub fn win_ansi(text: &str) -> Vec<u8> {
-    text.chars()
+    text.nfc()
         .map(|c| match c {
             ' '..='~' => c as u8,
             '\u{A0}'..='\u{FF}' => c as u8,
             '€' => 0x80,
+            '‚' => 0x82,
+            'ƒ' => 0x83,
+            '„' => 0x84,
             '…' => 0x85,
+            '†' => 0x86,
+            '‡' => 0x87,
+            'ˆ' => 0x88,
+            '‰' => 0x89,
+            'Š' => 0x8A,
+            '‹' => 0x8B,
+            'Œ' => 0x8C,
+            'Ž' => 0x8E,
             '‘' => 0x91,
             '’' => 0x92,
             '“' => 0x93,
@@ -250,8 +263,24 @@ pub fn win_ansi(text: &str) -> Vec<u8> {
             '•' => 0x95,
             '–' => 0x96,
             '—' => 0x97,
+            '˜' => 0x98,
+            '™' => 0x99,
+            'š' => 0x9A,
+            '›' => 0x9B,
+            'œ' => 0x9C,
+            'ž' => 0x9E,
+            'Ÿ' => 0x9F,
             c if c.is_control() => b' ',
-            _ => b'?',
+            'Ł' => b'L',
+            'ł' => b'l',
+            'Đ' => b'D',
+            'đ' => b'd',
+            c => {
+                let mut base = None;
+                decompose_canonical(c, |part| base = base.or(Some(part)));
+                base.filter(char::is_ascii_alphabetic)
+                    .map_or(b'?', |letter| letter as u8)
+            }
         })
         .collect()
 }

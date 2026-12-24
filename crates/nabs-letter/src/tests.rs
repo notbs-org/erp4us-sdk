@@ -129,6 +129,8 @@ fn formats_text_for_print() {
     assert_eq!(date("2027-01-13T23:00:00.5Z", true), "2027-01-13 23:00 UTC");
     assert_eq!(date("2027-01-13T23:00:00Z", false), "2027-01-13");
     assert_eq!(win_ansi("€ä\u{1F600}\n"), b"\x80\xe4? ");
+    assert_eq!(win_ansi("„Škoda“ ž™"), b"\x84\x8akoda\x93 \x9e\x99");
+    assert_eq!(win_ansi("Łódź Győr a\u{308}"), b"L\xf3dz Gyor \xe4");
     let cut = fit(&"W".repeat(80), REGULAR, 9.0, 100.0);
     assert!(cut.ends_with(b"...") && width(&cut, REGULAR, 9.0) <= 100.0);
 }
