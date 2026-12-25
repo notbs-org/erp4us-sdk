@@ -9,7 +9,7 @@ fn letterhead() -> Letterhead {
         "address": {"street": "Musterstraße 12", "postal_code": "70565",
                     "city": "Stuttgart", "country": "DE"},
         "contact_lines": ["Phone +49 711 000000-0", "info@machine-builder.example.com"],
-        "vat_id": "DE000000001", "register_entry": "Amtsgericht Stuttgart HRB 000001",
+        "vat_id": "DE000000001", "tax_number": "99/000/00001", "register_entry": "Amtsgericht Stuttgart HRB 000001",
         "bank": {"bank_name": "Beispielbank Stuttgart", "iban": "DE22600501010001234567",
                  "bic": "SOLADEST600"},
         "footer_text": "Managing directors: Erika Beispiel, Max Muster",
@@ -110,6 +110,7 @@ fn a_german_letter_prints_its_footer_in_german() {
     let bytes = Document::new(german, Some(&head)).finish();
     let text = String::from_utf8_lossy(&bytes);
     assert!(text.contains("Seite 1 von 1)") && text.contains("(USt-IdNr. DE000000001)"));
+    assert!(text.contains("(Steuernr. 99/000/00001)"));
     assert!(!text.contains("Page ") && !text.contains("VAT ID"));
     assert_eq!(Language::of("DE"), Language::German);
     assert_eq!(Language::German.amount("1234.5"), "1.234,50");

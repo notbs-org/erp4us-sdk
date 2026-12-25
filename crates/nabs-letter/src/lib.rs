@@ -60,6 +60,9 @@ pub struct Letterhead {
     pub contact_lines: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vat_id: Option<String>,
+    /// The number the tax office gave the company; prints beside the VAT ID or instead of it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tax_number: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub register_entry: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -688,6 +691,9 @@ impl<'a> Document<'a> {
         }
         if let Some(vat_id) = &letterhead.vat_id {
             legal.push(format!("{} {vat_id}", language.say("VAT ID", "USt-IdNr.")));
+        }
+        if let Some(number) = &letterhead.tax_number {
+            legal.push(format!("{} {number}", language.say("Tax no.", "Steuernr.")));
         }
         let mut bank = Vec::new();
         if let Some(account) = &letterhead.bank {
